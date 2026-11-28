@@ -1,6 +1,8 @@
 import uuid
 from unittest.mock import patch
 
+import pytest
+
 from app.repositories.tutorial_repository import TutorialRepository
 
 
@@ -66,3 +68,174 @@ def test_trigger_server_error_returns_500(client):
     response = client.get("/api/v1/debug/error")
     assert response.status_code == 500
     assert response.text == "Internal Server Error"
+
+
+def test_criar_cidade_com_geojson_returns_201(client):
+    geojson = {
+        "type": "Polygon",
+        "coordinates": [
+            [[0, 0], [1, 0], [1, 1], [0, 0]],
+        ],
+    }
+
+    payload = {
+        "nome": "Quixadá",
+        "limite_territorial": geojson,
+    }
+
+    response = client.post("/api/v1/cidades", json=payload)
+
+    assert response.status_code == 201
+    assert response.json()["nome"] == "Quixadá"
+    assert response.json()["limite_territorial"] == geojson
+    assert response.json()["id"] is not None
+
+
+def test_criar_cidade_com_geojson_invalido_returns_422(client):
+    payload = {
+        "nome": "Cidade Invalida",
+        "limite_territorial": {
+            "type": "Polygon",
+            "coordinates": [
+                [[0, 0], [1, 0], [1, 1], [0, 1]]
+            ],
+        },
+    }
+
+    response = client.post("/api/v1/cidades", json=payload)
+
+    assert response.status_code == 422
+
+    cidades = client.get("/api/v1/cidades")
+
+    assert cidades.status_code == 200
+    assert all(
+        cidade["nome"] != "Cidade Invalida"
+        for cidade in cidades.json()
+    )
+
+
+def test_criar_hotel_com_categoria_estrelas_returns_201(client):
+    response_cidade = client.post(
+        "/api/v1/cidades",
+        json={"nome": "Fortaleza"},
+    )
+
+    assert response_cidade.status_code == 201
+
+    cidade_id = response_cidade.json()["id"]
+
+    payload = {
+        "nome": "Hotel Cinco Estrelas",
+        "cidade_id": cidade_id,
+        "categoria_estrelas": 5,
+    }
+
+    response = client.post("/api/v1/hoteis", json=payload)
+
+    assert response.status_code == 201
+    assert response.json()["nome"] == "Hotel Cinco Estrelas"
+    assert response.json()["categoria_estrelas"] == 5
+    assert response.json()["cidade"]["id"] == cidade_id
+
+
+@pytest.mark.parametrize("categoria_estrelas", [0, 6, -1])
+def test_criar_hotel_com_categoria_estrelas_invalida_returns_422(
+    client, categoria_estrelas
+):
+    response_cidade = client.post(
+        "/api/v1/cidades",
+        json={"nome": "Fortaleza"},
+    )
+
+    assert response_cidade.status_code == 201
+
+    payload = {
+        "nome": "Hotel Categoria Invalida",
+        "cidade_id": response_cidade.json()["id"],
+        "categoria_estrelas": categoria_estrelas,
+    }
+
+    response = client.post("/api/v1/hoteis", json=payload)
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("categoria_estrelas", [1, 5])
+def test_criar_hotel_com_categoria_estrelas_valida_returns_201(
+    client, categoria_estrelas
+):
+    response_cidade = client.post(
+        "/api/v1/cidades",
+        json={"nome": "Fortaleza"},
+    )
+
+    assert response_cidade.status_code == 201
+
+    payload = {
+        "nome": "Hotel Categoria Valida",
+        "cidade_id": response_cidade.json()["id"],
+        "categoria_estrelas": categoria_estrelas,
+    }
+
+    response = client.post("/api/v1/hoteis", json=payload)
+
+    assert response.status_code == 201
+    assert response.json()["categoria_estrelas"] == categoria_estrelas
+
+
+def test_listar_hoteis_retorna_categoria_estrelas(client):
+    response_cidade = client.post(
+        "/api/v1/cidades",
+        json={"nome": "Fortaleza"},
+    )
+
+    assert response_cidade.status_code == 201
+
+    cidade_id = response_cidade.json()["id"]
+
+    response_hotel = client.post(
+        "/api/v1/hoteis",
+        json={
+            "nome": "Hotel Central",
+            "cidade_id": cidade_id,
+            "categoria_estrelas": 4,
+        },
+    )
+
+    assert response_hotel.status_code == 201
+
+    response = client.get("/api/v1/hoteis")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["nome"] == "Hotel Central"
+    assert response.json()[0]["categoria_estrelas"] == 4
+    assert response.json()[0]["cidade"]["id"] == cidade_id
+
+
+def test_listar_cidades_retorna_limite_territorial(client):
+    geojson = {
+        "type": "Polygon",
+        "coordinates": [
+            [[0, 0], [1, 0], [1, 1], [0, 0]],
+        ],
+    }
+
+    response_cidade = client.post(
+        "/api/v1/cidades",
+        json={
+            "nome": "Quixadá",
+            "limite_territorial": geojson,
+        },
+    )
+
+    assert response_cidade.status_code == 201
+
+    response = client.get("/api/v1/cidades")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["nome"] == "Quixadá"
+    assert response.json()[0]["limite_territorial"] == geojson
+    assert response.json()[0]["id"] == response_cidade.json()["id"]

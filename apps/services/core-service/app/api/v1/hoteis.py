@@ -26,7 +26,11 @@ def criar_hotel(
 ):
     service = HotelService(db)
     try:
-        return service.criar(nome=payload.nome, cidade_id=payload.cidade_id)
+        return service.criar(
+            nome=payload.nome,
+            cidade_id=payload.cidade_id,
+            categoria_estrelas=payload.categoria_estrelas,
+        )
     except NomeInvalidoError as e:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)

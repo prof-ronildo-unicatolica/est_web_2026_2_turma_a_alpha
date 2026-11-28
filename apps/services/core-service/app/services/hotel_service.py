@@ -29,12 +29,13 @@ class CidadeService:
     def __init__(self, db: Session):
         self.repository = CidadeRepository(db)
 
-    def criar(self, nome: str) -> Cidade:
-        # Normalizacao ANTES de qualquer validacao:
-        # " fortaleza " e "Fortaleza" devem representar a mesma cidade.
+    def criar(
+        self,
+        nome: str,
+        limite_territorial: dict | None = None,
+    ) -> Cidade:
         nome = nome.strip()
 
-        # Impede cadastro de nome vazio ou composto apenas por espacos.
         if not nome:
             raise NomeInvalidoError("O nome da cidade nao pode ser vazio.")
 
@@ -43,7 +44,10 @@ class CidadeService:
                 f"Ja existe uma cidade chamada '{nome}'."
             )
 
-        return self.repository.create(nome=nome)
+        return self.repository.create(
+            nome=nome,
+            limite_territorial=limite_territorial,
+        )
 
     def listar(self) -> list[Cidade]:
         return self.repository.list()
@@ -54,7 +58,12 @@ class HotelService:
         self.repository = HotelRepository(db)
         self.cidades = CidadeRepository(db)
 
-    def criar(self, nome: str, cidade_id) -> Hotel:
+    def criar(
+        self,
+        nome: str,
+        cidade_id,
+        categoria_estrelas: int | None = None,
+    ) -> Hotel:
         nome = nome.strip()
 
         # Impede cadastro de nome vazio ou composto apenas por espacos.
@@ -69,6 +78,7 @@ class HotelService:
         return self.repository.create(
             nome=nome,
             cidade_id=cidade_id,
+            categoria_estrelas=categoria_estrelas,
         )
 
     def listar(self, cidade_id=None) -> list[Hotel]:
