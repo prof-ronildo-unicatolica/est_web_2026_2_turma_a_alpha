@@ -40,9 +40,11 @@ class CidadeService:
     def __init__(self, db: Session):
         self.repository = CidadeRepository(db)
 
-    def criar(self, nome: str) -> Cidade:
-        # Normalizacao ANTES de qualquer validacao:
-        # " fortaleza " e "Fortaleza" devem representar a mesma cidade.
+    def criar(
+        self,
+        nome: str,
+        limite_territorial: dict | None = None,
+    ) -> Cidade:
         nome = _normalizar_nome(nome, "da cidade")
 
         if self.repository.get_by_nome(nome):
@@ -50,7 +52,10 @@ class CidadeService:
                 f"Ja existe uma cidade chamada '{nome}'."
             )
 
-        return self.repository.create(nome=nome)
+        return self.repository.create(
+            nome=nome,
+            limite_territorial=limite_territorial,
+        )
 
     def listar(self) -> list[Cidade]:
         return self.repository.list()
@@ -67,13 +72,19 @@ class HotelService:
                 f"Nao existe cidade com id '{cidade_id}'."
             )
 
-    def criar(self, nome: str, cidade_id) -> Hotel:
+    def criar(
+        self,
+        nome: str,
+        cidade_id,
+        categoria_estrelas: int | None = None,
+    ) -> Hotel:
         nome = _normalizar_nome(nome, "do hotel")
         self._exigir_cidade(cidade_id)
 
         return self.repository.create(
             nome=nome,
             cidade_id=cidade_id,
+            categoria_estrelas=categoria_estrelas,
         )
 
     def listar(self, cidade_id=None) -> list[Hotel]:

@@ -19,6 +19,30 @@ def test_criar_cidade_valida(db_session):
     assert cidade.id is not None
     assert cidade.nome == "Fortaleza"
 
+def test_criar_cidade_com_limite_territorial(db_session):
+    service = CidadeService(db_session)
+
+    geojson = {
+        "type": "Polygon",
+        "coordinates": [
+            [[0, 0], [1, 0], [1, 1], [0, 0]]
+        ],
+    }
+
+    cidade = service.criar(
+        nome="Quixadá",
+        limite_territorial=geojson,
+    )
+
+    assert cidade.id is not None
+    assert cidade.limite_territorial == geojson
+
+    db_session.expire_all()
+
+    cidade_salva = service.repository.get_by_id(cidade.id)
+
+    assert cidade_salva is not None
+    assert cidade_salva.limite_territorial == geojson
 
 def test_criar_cidade_normaliza_nome(db_session):
     service = CidadeService(db_session)
@@ -81,6 +105,29 @@ def test_criar_hotel_vinculado_a_cidade_existente(db_session):
     assert hotel.nome == "Hotel Central"
     assert hotel.cidade_id == cidade.id
 
+def test_criar_hotel_com_categoria_estrelas(db_session):
+    cidade_service = CidadeService(db_session)
+    hotel_service = HotelService(db_session)
+
+    cidade = cidade_service.criar("Fortaleza")
+
+    hotel = hotel_service.criar(
+        nome="Hotel Cinco Estrelas",
+        cidade_id=cidade.id,
+        categoria_estrelas=5,
+    )
+
+    assert hotel.id is not None
+    assert hotel.categoria_estrelas == 5
+
+    hotel_id = hotel.id
+
+    db_session.expire_all()
+
+    hotel_salvo = hotel_service.repository.get_by_id(hotel_id)
+
+    assert hotel_salvo is not None
+    assert hotel_salvo.categoria_estrelas == 5
 
 def test_criar_hotel_normaliza_nome(db_session):
     cidade_service = CidadeService(db_session)

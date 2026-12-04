@@ -20,7 +20,10 @@ def criar_cidade(
 ):
     service = CidadeService(db)
     try:
-        return service.criar(nome=payload.nome)
+        return service.criar(
+            nome=payload.nome,
+            limite_territorial=payload.limite_territorial,
+        )
     except CidadeJaExisteError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
 
