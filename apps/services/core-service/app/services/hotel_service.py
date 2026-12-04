@@ -22,6 +22,17 @@ class NomeInvalidoError(RegraDeNegocioError):
     pass
 
 
+# --- Helpers -----------------------------------------------------------------
+
+
+def _normalizar_nome(nome: str, rotulo: str) -> str:
+    """Remove espacos nas pontas e impede nome vazio."""
+    nome = nome.strip()
+    if not nome:
+        raise NomeInvalidoError(f"O nome {rotulo} nao pode ser vazio.")
+    return nome
+
+
 # --- Services ----------------------------------------------------------------
 
 
@@ -34,10 +45,7 @@ class CidadeService:
         nome: str,
         limite_territorial: dict | None = None,
     ) -> Cidade:
-        nome = nome.strip()
-
-        if not nome:
-            raise NomeInvalidoError("O nome da cidade nao pode ser vazio.")
+        nome = _normalizar_nome(nome, "da cidade")
 
         if self.repository.get_by_nome(nome):
             raise CidadeJaExisteError(
@@ -58,22 +66,20 @@ class HotelService:
         self.repository = HotelRepository(db)
         self.cidades = CidadeRepository(db)
 
+    def _exigir_cidade(self, cidade_id) -> None:
+        if not self.cidades.get_by_id(cidade_id):
+            raise CidadeNaoEncontradaError(
+                f"Nao existe cidade com id '{cidade_id}'."
+            )
+
     def criar(
         self,
         nome: str,
         cidade_id,
         categoria_estrelas: int | None = None,
     ) -> Hotel:
-        nome = nome.strip()
-
-        # Impede cadastro de nome vazio ou composto apenas por espacos.
-        if not nome:
-            raise NomeInvalidoError("O nome do hotel nao pode ser vazio.")
-
-        if not self.cidades.get_by_id(cidade_id):
-            raise CidadeNaoEncontradaError(
-                f"Nao existe cidade com id '{cidade_id}'."
-            )
+        nome = _normalizar_nome(nome, "do hotel")
+        self._exigir_cidade(cidade_id)
 
         return self.repository.create(
             nome=nome,
@@ -82,12 +88,8 @@ class HotelService:
         )
 
     def listar(self, cidade_id=None) -> list[Hotel]:
-        if cidade_id is not None:
-            if not self.cidades.get_by_id(cidade_id):
-                raise CidadeNaoEncontradaError(
-                    f"Nao existe cidade com id '{cidade_id}'."
-                )
+        if cidade_id is None:
+            return self.repository.list()
 
-            return self.repository.list_by_cidade(cidade_id)
-
-        return self.repository.list()
+        self._exigir_cidade(cidade_id)
+        return self.repository.list_by_cidade(cidade_id)
