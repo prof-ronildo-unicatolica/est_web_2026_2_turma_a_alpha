@@ -3,7 +3,11 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.schemas.hotel import CidadeCreateSchema, CidadeResponseSchema
-from app.services.hotel_service import CidadeJaExisteError, CidadeService
+from app.services.hotel_service import (
+    CidadeJaExisteError,
+    CidadeService,
+    NomeInvalidoError,
+)
 
 router = APIRouter(prefix="/cidades", tags=["Cidades"])
 
@@ -25,7 +29,16 @@ def criar_cidade(
             limite_territorial=payload.limite_territorial,
         )
     except CidadeJaExisteError as e:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(e),
+        )
+
+    except NomeInvalidoError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(e),
+        ) from e
 
 
 @router.get(
