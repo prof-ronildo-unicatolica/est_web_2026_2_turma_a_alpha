@@ -1,12 +1,27 @@
 import uuid
 from typing import List
 
-from sqlalchemy import JSON, ForeignKey, String
+from sqlalchemy import JSON, Column, ForeignKey, String, Table
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.models.comodidade import Comodidade
 from app.models.tutorial import Base
 
+hotel_comodidades = Table(
+    "hotel_comodidades",
+    Base.metadata,
+    Column(
+        "hotel_id",
+        ForeignKey("hoteis.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "comodidade_id",
+        ForeignKey("comodidades.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+)
 
 class Cidade(Base):
     __tablename__ = "cidades"
@@ -39,3 +54,8 @@ class Hotel(Base):
     )
 
     cidade: Mapped["Cidade"] = relationship(back_populates="hoteis")
+
+    comodidades: Mapped[List["Comodidade"]] = relationship(
+        secondary=hotel_comodidades,
+        back_populates="hoteis",
+    )
