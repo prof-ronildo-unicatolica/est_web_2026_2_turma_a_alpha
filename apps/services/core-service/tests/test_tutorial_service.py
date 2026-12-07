@@ -69,3 +69,71 @@ def test_create_disciplina_publica_evento_de_auditoria(db_session, monkeypatch):
     assert fila == "audit.logs"
     assert dados["evento"] == "disciplina.criada"
     assert dados["nome"] == "Web"
+
+
+def test_get_sobre_data_monta_disciplinas_e_stacks(db_session, monkeypatch):
+    service = TutorialService(db_session)
+
+    disciplina = SimpleNamespace(
+        nome="Desenvolvimento Web",
+        ano=2026,
+        semestre=2,
+        tecnologias=[
+            SimpleNamespace(nome="Python"),
+        ],
+    )
+
+    professor = SimpleNamespace(
+        nome="Prof Teste",
+        email="prof@teste.com",
+        detalhe=SimpleNamespace(
+            sala="Sala 1",
+            biografia="Bio",
+            biografia_mapa=None,
+        ),
+        disciplinas=[disciplina],
+    )
+
+    linguagem = SimpleNamespace(nome="Python")
+    tecnologia = SimpleNamespace(
+        nome="FastAPI",
+        linguagens=[linguagem],
+    )
+    stack = SimpleNamespace(
+        nome="Backend",
+        tecnologias=[tecnologia],
+    )
+
+    monkeypatch.setattr(
+        service.repository,
+        "get_professor_with_details",
+        lambda: [professor],
+    )
+    monkeypatch.setattr(
+        service.repository,
+        "get_stacks_with_tecnologias",
+        lambda: [stack],
+    )
+
+    dados = service.get_sobre_data()
+
+    assert dados["disciplinas"] == [
+        {
+            "nome": "Desenvolvimento Web",
+            "ano": 2026,
+            "semestre": 2,
+            "tecnologias": ["Python"],
+        }
+    ]
+
+    assert dados["stacks"] == [
+        {
+            "nome": "Backend",
+            "tecnologias": [
+                {
+                    "nome": "FastAPI",
+                    "linguagens": ["Python"],
+                }
+            ],
+        }
+    ]
