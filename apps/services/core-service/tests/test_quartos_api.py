@@ -372,3 +372,38 @@ def test_admin_pode_excluir_quarto(
     )
 
     assert consulta.status_code == 404
+
+
+def test_cliente_nao_pode_excluir_quarto(
+    client,
+    db_session,
+    usuarios_api,
+):
+    hotel = criar_hotel(db_session)
+
+    quarto = QuartoService(db_session).criar(
+        hotel.id,
+        "101",
+        "Casal",
+        Decimal("200.00"),
+        2,
+    )
+
+    token = obter_token(
+        client,
+        "cliente.quartos@hotel.com",
+        "cliente123",
+    )
+
+    response = client.delete(
+        f"/api/v1/quartos/{quarto.id}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 403
+
+    consulta = client.get(
+        f"/api/v1/quartos/{quarto.id}"
+    )
+
+    assert consulta.status_code == 200
