@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import uuid
 from typing import List
 
@@ -6,6 +8,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.comodidade import Comodidade
+from app.models.quarto import Quarto
 from app.models.tutorial import Base
 
 hotel_comodidades = Table(
@@ -58,4 +61,9 @@ class Hotel(Base):
     comodidades: Mapped[List["Comodidade"]] = relationship(
         secondary=hotel_comodidades,
         back_populates="hoteis",
+    )
+
+    quartos: Mapped[List["Quarto"]] = relationship(
+        back_populates="hotel",
+        cascade="all, delete-orphan",
     )
