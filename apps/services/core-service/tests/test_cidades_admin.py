@@ -95,7 +95,10 @@ def test_criar_cidade_com_usuario_comum_retorna_403(client, cliente_headers):
 
 
 def test_criar_cidade_como_admin_retorna_201(client, admin_headers):
-    limite = {"type": "Polygon", "coordinates": []}
+    limite = {
+        "type": "Polygon",
+        "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]],
+    }
     response = client.post(
         "/api/v1/cidades",
         json={"nome": "Fortaleza", "limite_territorial": limite},
