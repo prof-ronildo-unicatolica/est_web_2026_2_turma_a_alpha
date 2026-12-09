@@ -3,6 +3,8 @@ from unittest.mock import patch
 
 import pytest
 
+from app.core.security import create_access_token, get_password_hash
+from app.models.usuario import Usuario
 from app.repositories.tutorial_repository import TutorialRepository
 
 
@@ -115,7 +117,22 @@ def test_criar_cidade_com_geojson_invalido_returns_422(client):
     )
 
 
-def test_criar_hotel_com_categoria_estrelas_returns_201(client):
+@pytest.fixture
+def admin_headers(db_session):
+    admin = Usuario(
+        nome="Admin Hoteis API",
+        email="admin.hoteis.api@teste.local",
+        senha_hash=get_password_hash("senha-teste-api"),
+        is_admin=True,
+    )
+    db_session.add(admin)
+    db_session.commit()
+    db_session.refresh(admin)
+    token = create_access_token(admin.id)
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_criar_hotel_com_categoria_estrelas_returns_201(client, admin_headers):
     response_cidade = client.post(
         "/api/v1/cidades",
         json={"nome": "Fortaleza"},
@@ -131,7 +148,11 @@ def test_criar_hotel_com_categoria_estrelas_returns_201(client):
         "categoria_estrelas": 5,
     }
 
-    response = client.post("/api/v1/hoteis", json=payload)
+    response = client.post(
+        "/api/v1/hoteis",
+        json=payload,
+        headers=admin_headers,
+    )
 
     assert response.status_code == 201
     assert response.json()["nome"] == "Hotel Cinco Estrelas"
@@ -141,7 +162,7 @@ def test_criar_hotel_com_categoria_estrelas_returns_201(client):
 
 @pytest.mark.parametrize("categoria_estrelas", [0, 6, -1])
 def test_criar_hotel_com_categoria_estrelas_invalida_returns_422(
-    client, categoria_estrelas
+    client, admin_headers, categoria_estrelas
 ):
     response_cidade = client.post(
         "/api/v1/cidades",
@@ -156,14 +177,18 @@ def test_criar_hotel_com_categoria_estrelas_invalida_returns_422(
         "categoria_estrelas": categoria_estrelas,
     }
 
-    response = client.post("/api/v1/hoteis", json=payload)
+    response = client.post(
+        "/api/v1/hoteis",
+        json=payload,
+        headers=admin_headers,
+    )
 
     assert response.status_code == 422
 
 
 @pytest.mark.parametrize("categoria_estrelas", [1, 5])
 def test_criar_hotel_com_categoria_estrelas_valida_returns_201(
-    client, categoria_estrelas
+    client, admin_headers, categoria_estrelas
 ):
     response_cidade = client.post(
         "/api/v1/cidades",
@@ -178,13 +203,17 @@ def test_criar_hotel_com_categoria_estrelas_valida_returns_201(
         "categoria_estrelas": categoria_estrelas,
     }
 
-    response = client.post("/api/v1/hoteis", json=payload)
+    response = client.post(
+        "/api/v1/hoteis",
+        json=payload,
+        headers=admin_headers,
+    )
 
     assert response.status_code == 201
     assert response.json()["categoria_estrelas"] == categoria_estrelas
 
 
-def test_listar_hoteis_retorna_categoria_estrelas(client):
+def test_listar_hoteis_retorna_categoria_estrelas(client, admin_headers):
     response_cidade = client.post(
         "/api/v1/cidades",
         json={"nome": "Fortaleza"},
@@ -201,6 +230,7 @@ def test_listar_hoteis_retorna_categoria_estrelas(client):
             "cidade_id": cidade_id,
             "categoria_estrelas": 4,
         },
+        headers=admin_headers,
     )
 
     assert response_hotel.status_code == 201

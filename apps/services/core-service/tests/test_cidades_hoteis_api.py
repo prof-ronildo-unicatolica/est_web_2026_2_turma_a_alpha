@@ -2,6 +2,24 @@ import uuid
 
 import pytest
 
+from app.core.security import create_access_token, get_password_hash
+from app.models.usuario import Usuario
+
+
+@pytest.fixture
+def admin_headers(db_session):
+    admin = Usuario(
+        nome="Admin Hoteis Integracao",
+        email="admin.hoteis.integracao@teste.local",
+        senha_hash=get_password_hash("senha-teste-integracao"),
+        is_admin=True,
+    )
+    db_session.add(admin)
+    db_session.commit()
+    db_session.refresh(admin)
+    token = create_access_token(admin.id)
+    return {"Authorization": f"Bearer {token}"}
+
 
 def test_criar_cidade_valida_retorna_201(client):
     payload = {"nome": "Cidade Teste"}
@@ -48,7 +66,7 @@ def test_listar_hoteis_retorna_200(client):
     assert isinstance(response.json(), list)
 
 
-def test_criar_hotel_valido_retorna_201(client):
+def test_criar_hotel_valido_retorna_201(client, admin_headers):
     resposta_cidade = client.post(
         "/api/v1/cidades",
         json={"nome": "Cidade do Hotel Teste"},
@@ -64,6 +82,7 @@ def test_criar_hotel_valido_retorna_201(client):
             "cidade_id": cidade_id,
             "categoria_estrelas": 4,
         },
+        headers=admin_headers,
     )
 
     assert response.status_code == 201
@@ -77,7 +96,7 @@ def test_criar_hotel_valido_retorna_201(client):
     assert dados["cidade"]["nome"] == "Cidade do Hotel Teste"
 
 
-def test_criar_hotel_cidade_inexistente_retorna_404(client):
+def test_criar_hotel_cidade_inexistente_retorna_404(client, admin_headers):
     cidade_id_inexistente = str(uuid.uuid4())
 
     response = client.post(
@@ -87,6 +106,7 @@ def test_criar_hotel_cidade_inexistente_retorna_404(client):
             "cidade_id": cidade_id_inexistente,
             "categoria_estrelas": 3,
         },
+        headers=admin_headers,
     )
 
     assert response.status_code == 404
@@ -94,7 +114,7 @@ def test_criar_hotel_cidade_inexistente_retorna_404(client):
 
 
 @pytest.mark.parametrize("nome", ["", "   "])
-def test_criar_hotel_nome_invalido_retorna_422(client, nome):
+def test_criar_hotel_nome_invalido_retorna_422(client, admin_headers, nome):
     response = client.post(
         "/api/v1/hoteis",
         json={
@@ -102,6 +122,7 @@ def test_criar_hotel_nome_invalido_retorna_422(client, nome):
             "cidade_id": str(uuid.uuid4()),
             "categoria_estrelas": 3,
         },
+        headers=admin_headers,
     )
 
     assert response.status_code == 422
@@ -110,7 +131,7 @@ def test_criar_hotel_nome_invalido_retorna_422(client, nome):
 
 @pytest.mark.parametrize("estrelas", [0, 6])
 def test_criar_hotel_categoria_estrelas_invalida_retorna_422(
-    client, estrelas
+    client, admin_headers, estrelas
 ):
     response = client.post(
         "/api/v1/hoteis",
@@ -119,6 +140,7 @@ def test_criar_hotel_categoria_estrelas_invalida_retorna_422(
             "cidade_id": str(uuid.uuid4()),
             "categoria_estrelas": estrelas,
         },
+        headers=admin_headers,
     )
 
     assert response.status_code == 422
@@ -148,7 +170,7 @@ def test_listar_cidades_retorna_cidade_criada(client):
     )
 
 
-def test_listar_hoteis_filtra_por_cidade(client):
+def test_listar_hoteis_filtra_por_cidade(client, admin_headers):
     cidade_a = client.post(
         "/api/v1/cidades",
         json={"nome": "Cidade A"},
@@ -171,6 +193,7 @@ def test_listar_hoteis_filtra_por_cidade(client):
         response = client.post(
             "/api/v1/hoteis",
             json={"nome": nome, "cidade_id": cidade_id},
+            headers=admin_headers,
         )
         assert response.status_code == 201
 
