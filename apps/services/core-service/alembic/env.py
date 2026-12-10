@@ -4,14 +4,15 @@ from sqlalchemy import engine_from_config, pool
 
 from alembic import context
 
-# Importar modelos e configurações
+# Importações necessárias para registrar os models no Alembic
 from app.core.config import settings
+from app.models import hotel, servico_adicional  # noqa: F401
 from app.models.tutorial import Base
-from app.models import hotel # noqa: F401
-from app.models.usuario import Usuario
+from app.models.usuario import Usuario  # noqa: F401
 
 # Objeto de configuração do Alembic
 config = context.config
+
 
 # Configurar o sistema de logs
 if config.config_file_name is not None:
