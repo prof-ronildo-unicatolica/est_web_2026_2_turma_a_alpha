@@ -157,7 +157,11 @@ def test_criar_hotel_com_categoria_estrelas_returns_201(client, admin_headers):
         "categoria_estrelas": 5,
     }
 
-    response = client.post("/api/v1/hoteis", json=payload)
+    response = client.post(
+        "/api/v1/hoteis",
+        json=payload,
+        headers=admin_headers,
+    )
 
     assert response.status_code == 201
     assert response.json()["nome"] == "Hotel Cinco Estrelas"
@@ -183,7 +187,11 @@ def test_criar_hotel_com_categoria_estrelas_invalida_returns_422(
         "categoria_estrelas": categoria_estrelas,
     }
 
-    response = client.post("/api/v1/hoteis", json=payload)
+    response = client.post(
+        "/api/v1/hoteis",
+        json=payload,
+        headers=admin_headers,
+    )
 
     assert response.status_code == 422
 
@@ -206,7 +214,11 @@ def test_criar_hotel_com_categoria_estrelas_valida_returns_201(
         "categoria_estrelas": categoria_estrelas,
     }
 
-    response = client.post("/api/v1/hoteis", json=payload)
+    response = client.post(
+        "/api/v1/hoteis",
+        json=payload,
+        headers=admin_headers,
+    )
 
     assert response.status_code == 201
     assert response.json()["categoria_estrelas"] == categoria_estrelas
@@ -230,6 +242,7 @@ def test_listar_hoteis_retorna_categoria_estrelas(client, admin_headers):
             "cidade_id": cidade_id,
             "categoria_estrelas": 4,
         },
+        headers=admin_headers,
     )
 
     assert response_hotel.status_code == 201

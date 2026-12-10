@@ -96,6 +96,7 @@ def test_criar_hotel_valido_retorna_201(client, admin_headers):
             "cidade_id": cidade_id,
             "categoria_estrelas": 4,
         },
+        headers=admin_headers,
     )
 
     assert response.status_code == 201
@@ -109,7 +110,7 @@ def test_criar_hotel_valido_retorna_201(client, admin_headers):
     assert dados["cidade"]["nome"] == "Cidade do Hotel Teste"
 
 
-def test_criar_hotel_cidade_inexistente_retorna_404(client):
+def test_criar_hotel_cidade_inexistente_retorna_404(client, admin_headers):
     cidade_id_inexistente = str(uuid.uuid4())
 
     response = client.post(
@@ -119,6 +120,7 @@ def test_criar_hotel_cidade_inexistente_retorna_404(client):
             "cidade_id": cidade_id_inexistente,
             "categoria_estrelas": 3,
         },
+        headers=admin_headers,
     )
 
     assert response.status_code == 404
@@ -126,7 +128,7 @@ def test_criar_hotel_cidade_inexistente_retorna_404(client):
 
 
 @pytest.mark.parametrize("nome", ["", "   "])
-def test_criar_hotel_nome_invalido_retorna_422(client, nome):
+def test_criar_hotel_nome_invalido_retorna_422(client, admin_headers, nome):
     response = client.post(
         "/api/v1/hoteis",
         json={
@@ -134,6 +136,7 @@ def test_criar_hotel_nome_invalido_retorna_422(client, nome):
             "cidade_id": str(uuid.uuid4()),
             "categoria_estrelas": 3,
         },
+        headers=admin_headers,
     )
 
     assert response.status_code == 422
@@ -142,7 +145,7 @@ def test_criar_hotel_nome_invalido_retorna_422(client, nome):
 
 @pytest.mark.parametrize("estrelas", [0, 6])
 def test_criar_hotel_categoria_estrelas_invalida_retorna_422(
-    client, estrelas
+    client, admin_headers, estrelas
 ):
     response = client.post(
         "/api/v1/hoteis",
@@ -151,6 +154,7 @@ def test_criar_hotel_categoria_estrelas_invalida_retorna_422(
             "cidade_id": str(uuid.uuid4()),
             "categoria_estrelas": estrelas,
         },
+        headers=admin_headers,
     )
 
     assert response.status_code == 422
@@ -206,6 +210,7 @@ def test_listar_hoteis_filtra_por_cidade(client, admin_headers):
         response = client.post(
             "/api/v1/hoteis",
             json={"nome": nome, "cidade_id": cidade_id},
+            headers=admin_headers,
         )
         assert response.status_code == 201
 
