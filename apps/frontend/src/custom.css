@@ -2,3 +2,13 @@
   Arquivo CSS para personalizacao propria dos alunos.
   Adicione suas regras CSS personalizadas aqui!
 */
+
+.hotel-card {
+  border-color: rgba(13, 110, 253, 0.12);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hotel-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1) !important;
+}
