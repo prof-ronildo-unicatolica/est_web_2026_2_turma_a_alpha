@@ -72,7 +72,22 @@ def test_trigger_server_error_returns_500(client):
     assert response.text == "Internal Server Error"
 
 
-def test_criar_cidade_com_geojson_returns_201(client):
+@pytest.fixture
+def admin_headers(db_session):
+    admin = Usuario(
+        nome="Admin API",
+        email="admin.api@teste.local",
+        senha_hash=get_password_hash("senha-teste-api"),
+        is_admin=True,
+    )
+    db_session.add(admin)
+    db_session.commit()
+    db_session.refresh(admin)
+    token = create_access_token(admin.id)
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_criar_cidade_com_geojson_returns_201(client, admin_headers):
     geojson = {
         "type": "Polygon",
         "coordinates": [
@@ -85,7 +100,11 @@ def test_criar_cidade_com_geojson_returns_201(client):
         "limite_territorial": geojson,
     }
 
-    response = client.post("/api/v1/cidades", json=payload)
+    response = client.post(
+        "/api/v1/cidades",
+        json=payload,
+        headers=admin_headers,
+    )
 
     assert response.status_code == 201
     assert response.json()["nome"] == "Quixadá"
@@ -93,7 +112,7 @@ def test_criar_cidade_com_geojson_returns_201(client):
     assert response.json()["id"] is not None
 
 
-def test_criar_cidade_com_geojson_invalido_returns_422(client):
+def test_criar_cidade_com_geojson_invalido_returns_422(client, admin_headers):
     payload = {
         "nome": "Cidade Invalida",
         "limite_territorial": {
@@ -104,7 +123,11 @@ def test_criar_cidade_com_geojson_invalido_returns_422(client):
         },
     }
 
-    response = client.post("/api/v1/cidades", json=payload)
+    response = client.post(
+        "/api/v1/cidades",
+        json=payload,
+        headers=admin_headers,
+    )
 
     assert response.status_code == 422
 
@@ -117,25 +140,11 @@ def test_criar_cidade_com_geojson_invalido_returns_422(client):
     )
 
 
-@pytest.fixture
-def admin_headers(db_session):
-    admin = Usuario(
-        nome="Admin Hoteis API",
-        email="admin.hoteis.api@teste.local",
-        senha_hash=get_password_hash("senha-teste-api"),
-        is_admin=True,
-    )
-    db_session.add(admin)
-    db_session.commit()
-    db_session.refresh(admin)
-    token = create_access_token(admin.id)
-    return {"Authorization": f"Bearer {token}"}
-
-
 def test_criar_hotel_com_categoria_estrelas_returns_201(client, admin_headers):
     response_cidade = client.post(
         "/api/v1/cidades",
         json={"nome": "Fortaleza"},
+        headers=admin_headers,
     )
 
     assert response_cidade.status_code == 201
@@ -167,6 +176,7 @@ def test_criar_hotel_com_categoria_estrelas_invalida_returns_422(
     response_cidade = client.post(
         "/api/v1/cidades",
         json={"nome": "Fortaleza"},
+        headers=admin_headers,
     )
 
     assert response_cidade.status_code == 201
@@ -193,6 +203,7 @@ def test_criar_hotel_com_categoria_estrelas_valida_returns_201(
     response_cidade = client.post(
         "/api/v1/cidades",
         json={"nome": "Fortaleza"},
+        headers=admin_headers,
     )
 
     assert response_cidade.status_code == 201
@@ -217,6 +228,7 @@ def test_listar_hoteis_retorna_categoria_estrelas(client, admin_headers):
     response_cidade = client.post(
         "/api/v1/cidades",
         json={"nome": "Fortaleza"},
+        headers=admin_headers,
     )
 
     assert response_cidade.status_code == 201
@@ -244,7 +256,7 @@ def test_listar_hoteis_retorna_categoria_estrelas(client, admin_headers):
     assert response.json()[0]["cidade"]["id"] == cidade_id
 
 
-def test_listar_cidades_retorna_limite_territorial(client):
+def test_listar_cidades_retorna_limite_territorial(client, admin_headers):
     geojson = {
         "type": "Polygon",
         "coordinates": [
@@ -258,6 +270,7 @@ def test_listar_cidades_retorna_limite_territorial(client):
             "nome": "Quixadá",
             "limite_territorial": geojson,
         },
+        headers=admin_headers,
     )
 
     assert response_cidade.status_code == 201

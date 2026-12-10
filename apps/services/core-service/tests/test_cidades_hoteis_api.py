@@ -9,8 +9,8 @@ from app.models.usuario import Usuario
 @pytest.fixture
 def admin_headers(db_session):
     admin = Usuario(
-        nome="Admin Hoteis Integracao",
-        email="admin.hoteis.integracao@teste.local",
+        nome="Admin Integracao",
+        email="admin.integracao@teste.local",
         senha_hash=get_password_hash("senha-teste-integracao"),
         is_admin=True,
     )
@@ -21,10 +21,14 @@ def admin_headers(db_session):
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_criar_cidade_valida_retorna_201(client):
+def test_criar_cidade_valida_retorna_201(client, admin_headers):
     payload = {"nome": "Cidade Teste"}
 
-    response = client.post("/api/v1/cidades", json=payload)
+    response = client.post(
+        "/api/v1/cidades",
+        json=payload,
+        headers=admin_headers,
+    )
 
     assert response.status_code == 201
 
@@ -36,23 +40,32 @@ def test_criar_cidade_valida_retorna_201(client):
     assert set(dados) == {"id", "nome", "limite_territorial"}
 
 
-def test_criar_cidade_duplicada_retorna_409(client):
+def test_criar_cidade_duplicada_retorna_409(client, admin_headers):
     payload = {"nome": "Cidade Duplicada"}
 
-    primeira_resposta = client.post("/api/v1/cidades", json=payload)
+    primeira_resposta = client.post(
+        "/api/v1/cidades",
+        json=payload,
+        headers=admin_headers,
+    )
     assert primeira_resposta.status_code == 201
 
-    segunda_resposta = client.post("/api/v1/cidades", json=payload)
+    segunda_resposta = client.post(
+        "/api/v1/cidades",
+        json=payload,
+        headers=admin_headers,
+    )
 
     assert segunda_resposta.status_code == 409
     assert "detail" in segunda_resposta.json()
 
 
 @pytest.mark.parametrize("nome", ["", "   "])
-def test_criar_cidade_nome_invalido_retorna_422(client, nome):
+def test_criar_cidade_nome_invalido_retorna_422(client, admin_headers, nome):
     response = client.post(
         "/api/v1/cidades",
         json={"nome": nome},
+        headers=admin_headers,
     )
 
     assert response.status_code == 422
@@ -70,6 +83,7 @@ def test_criar_hotel_valido_retorna_201(client, admin_headers):
     resposta_cidade = client.post(
         "/api/v1/cidades",
         json={"nome": "Cidade do Hotel Teste"},
+        headers=admin_headers,
     )
 
     assert resposta_cidade.status_code == 201
@@ -147,10 +161,11 @@ def test_criar_hotel_categoria_estrelas_invalida_retorna_422(
     assert "detail" in response.json()
 
 
-def test_listar_cidades_retorna_cidade_criada(client):
+def test_listar_cidades_retorna_cidade_criada(client, admin_headers):
     resposta_criacao = client.post(
         "/api/v1/cidades",
         json={"nome": "Cidade Listagem Teste"},
+        headers=admin_headers,
     )
 
     assert resposta_criacao.status_code == 201
@@ -174,10 +189,12 @@ def test_listar_hoteis_filtra_por_cidade(client, admin_headers):
     cidade_a = client.post(
         "/api/v1/cidades",
         json={"nome": "Cidade A"},
+        headers=admin_headers,
     )
     cidade_b = client.post(
         "/api/v1/cidades",
         json={"nome": "Cidade B"},
+        headers=admin_headers,
     )
 
     assert cidade_a.status_code == 201
