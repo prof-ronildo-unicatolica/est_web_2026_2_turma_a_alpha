@@ -6,7 +6,7 @@ from alembic import context
 
 # Importações necessárias para registrar os models no Alembic
 from app.core.config import settings
-from app.models import hotel, servico_adicional  # noqa: F401
+from app.models import hotel, servico_adicional, tarifa_temporada  # noqa: F401
 from app.models.tutorial import Base
 from app.models.usuario import Usuario  # noqa: F401
 

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.comodidade import Comodidade
 from app.models.quarto import Quarto
+from app.models.tarifa_temporada import TarifaTemporada
 from app.models.tutorial import Base
 
 hotel_comodidades = Table(
@@ -64,6 +65,12 @@ class Hotel(Base):
     )
 
     quartos: Mapped[List["Quarto"]] = relationship(
+        back_populates="hotel",
+        cascade="all, delete-orphan",
+    )
+
+    tarifas_temporada: Mapped[List["TarifaTemporada"]] = relationship(
+        "TarifaTemporada",
         back_populates="hotel",
         cascade="all, delete-orphan",
     )
