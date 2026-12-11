@@ -22,3 +22,7 @@ class ComodidadeResponseSchema(BaseModel):
 
     id: uuid.UUID
     nome: str
+
+
+class HotelComodidadeCreateSchema(BaseModel):
+    comodidade_id: uuid.UUID

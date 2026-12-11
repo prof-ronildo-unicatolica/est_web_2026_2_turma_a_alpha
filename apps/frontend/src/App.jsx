@@ -6,7 +6,8 @@ import ImageAndCarousel from './components/ImageAndCarousel'
 import Sidebar from './components/Sidebar'
 import VideoComponent from './components/VideoComponent'
 import InteractiveExamples from './components/InteractiveExamples'
-import HoteisRaw from './components/HoteisRaw'
+import HoteisList from './components/HoteisList'
+import HotelDetalhes from './pages/HotelDetalhes'
 import Login from './components/Login'
 import AdminPanel from './components/AdminPanel'
 import { getCurrentUser, logout } from './services/auth'
@@ -18,6 +19,7 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState(undefined)
   const [showLogin, setShowLogin] = useState(false)
   const [showAdminPanel, setShowAdminPanel] = useState(false)
+  const hotelId = new URLSearchParams(window.location.search).get('hotel_id')
 
   useEffect(() => {
     fetch('/api/v1/sobre')
@@ -38,15 +40,20 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-  getCurrentUser()
-    .then((user) => {
-      setCurrentUser(user)
-    })
-    .catch(() => {
-      setCurrentUser(null)
-    })
+    getCurrentUser()
+      .then((user) => {
+        setCurrentUser(user)
+      })
+      .catch(() => {
+        setCurrentUser(null)
+      })
   }, [])
-      if (showLogin) {
+
+  if (hotelId) {
+    return <HotelDetalhes hotelId={hotelId} />
+  }
+
+  if (showLogin) {
     return (
       <Login
         onLoginSuccess={() => {
@@ -60,7 +67,6 @@ export default function App() {
   if (showAdminPanel && currentUser?.is_admin) {
     return <AdminPanel onVoltar={() => setShowAdminPanel(false)} />
   }
-
 
   return (
     <div className="bg-light min-vh-100 pb-5">
@@ -194,10 +200,11 @@ export default function App() {
               <ImageAndCarousel />
               <VideoComponent />
               <InteractiveExamples />
-              <HoteisRaw />
             </div>
           </div>
         )}
+
+        <HoteisList />
 
         <footer className="mt-5 py-4 border-top text-center text-muted">
           <p className="mb-0">&copy; {new Date().getFullYear()} - Disciplina de Estágio II. Desenvolvido pela Equipe {data?.equipe || 'Alpha'}.</p>
