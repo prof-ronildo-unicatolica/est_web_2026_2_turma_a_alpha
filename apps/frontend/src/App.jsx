@@ -6,7 +6,7 @@ import ImageAndCarousel from './components/ImageAndCarousel'
 import Sidebar from './components/Sidebar'
 import VideoComponent from './components/VideoComponent'
 import InteractiveExamples from './components/InteractiveExamples'
-import HoteisRaw from './components/HoteisRaw'
+import HoteisList from './components/HoteisList'
 
 export default function App() {
   const [data, setData] = useState(null)
@@ -131,10 +131,11 @@ export default function App() {
               <ImageAndCarousel />
               <VideoComponent />
               <InteractiveExamples />
-              <HoteisRaw />
             </div>
           </div>
         )}
+
+        <HoteisList />
 
         <footer className="mt-5 py-4 border-top text-center text-muted">
           <p className="mb-0">&copy; {new Date().getFullYear()} - Disciplina de Estágio II. Desenvolvido pela Equipe {data?.equipe || 'Alpha'}.</p>
