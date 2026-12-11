@@ -44,7 +44,7 @@ export default function HoteisList() {
   }, [])
 
   return (
-    <section className="mb-5" id="hoteis-list">
+    <section className="my-5" id="hoteis-list">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 className="text-secondary mb-0 fs-4">Hotéis Cadastrados</h2>
         {!carregando && !erro && (
