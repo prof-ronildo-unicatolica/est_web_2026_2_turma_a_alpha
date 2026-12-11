@@ -14,13 +14,20 @@ from app.api.v1.sobre import router as sobre_router
 from app.core.config import settings
 from app.core.database import get_mongo_db
 from app.core.seed_mongo import seed_mongo_users
+from app.services.catalogo_projecao_service import (
+    inicializar_indices_catalogo,
+)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Evento de inicialização: Popular/Semear o MongoDB
+    # Evento de inicialização: Popular/Semear o MongoDB e garantir índices
     mongo_db = get_mongo_db()
     await seed_mongo_users(mongo_db)
+    catalogo_mongo_provider = app.dependency_overrides.get(
+        get_mongo_db, get_mongo_db
+    )
+    await inicializar_indices_catalogo(catalogo_mongo_provider())
     yield
 
 

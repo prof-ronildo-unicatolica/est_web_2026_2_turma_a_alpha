@@ -46,8 +46,9 @@ def montar_documento_catalogo(hotel: Hotel) -> dict:
     - `categoria_estrelas`: inteiro (1..5) ou None.
     - `cidade`: `{"cidade_id": str, "nome": str}`.
     - `quartos`: lista ordenada por `(numero, quarto_id)`, cada item contendo
-      `quarto_id`, `numero`, `tipo`, `preco_diaria` (float com 2 casas),
-      `max_adultos` (int) e `max_criancas` (int).
+      `quarto_id`, `numero`, `tipo`, `preco_diaria` (float com 2 casas apenas
+      para filtros/ordenacao de catalogo; calculos financeiros devem usar
+      `Decimal` do PostgreSQL), `max_adultos` (int) e `max_criancas` (int).
     - `comodidades`: lista ordenada de nomes das comodidades vinculadas.
     """
     quartos_ordenados = sorted(
@@ -85,7 +86,13 @@ def montar_documento_catalogo(hotel: Hotel) -> dict:
 
 
 class CatalogoProjecaoService:
-    """Mantem a projecao CQRS `catalogo_hoteis` a partir da fonte oficial PostgreSQL."""
+    """Mantem a projecao CQRS `catalogo_hoteis` a partir da fonte oficial PostgreSQL.
+
+    Nota de consistencia: a sincronizacao por escrita reescreve o documento do
+    hotel via upsert sem lock distribuido (eventualidade de *lost update* sob
+    escritas concorrentes no mesmo hotel), mitigada pela reconstrucao
+    idempotente em `reconstruir_catalogo()`.
+    """
 
     def __init__(self, db: Session, mongo_db: AsyncIOMotorDatabase):
         self.hoteis = HotelRepository(db)
@@ -172,3 +179,22 @@ class CatalogoProjecaoService:
             sincronizados=len(valid_ids),
             removidos=removidos,
         )
+
+
+async def inicializar_indices_catalogo(
+    mongo_db: AsyncIOMotorDatabase,
+) -> bool:
+    """Garante de forma idempotente os indices da colecao `catalogo_hoteis`.
+
+    Deve ser chamada apenas na inicializacao controlada da aplicacao ou na
+    reconstrucao do catalogo, evitando recriacao de indices a cada requisicao.
+    """
+    try:
+        await CatalogoMongoRepository(mongo_db).ensure_indexes()
+        return True
+    except Exception as exc:
+        logger.error(
+            "Falha ao inicializar indices da colecao catalogo_hoteis no MongoDB: %s",
+            exc,
+        )
+        return False

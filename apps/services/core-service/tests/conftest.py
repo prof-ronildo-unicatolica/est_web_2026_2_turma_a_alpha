@@ -51,8 +51,10 @@ class FakeMongoCollection:
     def __init__(self):
         self.docs: dict[str, dict] = {}
         self.indexes: list[str] = []
+        self.create_index_calls: int = 0
 
     async def create_index(self, field: str):
+        self.create_index_calls += 1
         if field not in self.indexes:
             self.indexes.append(field)
         return field

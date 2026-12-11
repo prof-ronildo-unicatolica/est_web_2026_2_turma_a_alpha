@@ -16,6 +16,7 @@ from app.repositories.catalogo_mongo_repository import (
 from app.services.catalogo_projecao_service import (
     CatalogoProjecaoService,
     SincronizacaoCatalogoError,
+    inicializar_indices_catalogo,
 )
 from app.services.comodidade_service import ComodidadeService
 from app.services.hotel_comodidade_service import HotelComodidadeService
@@ -484,3 +485,186 @@ def test_recuperacao_por_reconstrucao_apos_falha_de_sincronizacao(
     assert len(doc["quartos"]) == 1
     assert doc["quartos"][0]["numero"] == "501"
     assert doc["quartos"][0]["preco_diaria"] == 900.0
+
+
+def test_associacao_de_comodidade_via_api_atualiza_catalogo_hoteis(
+    client, db_session, mongo_db, admin_headers
+):
+    cidade = CidadeService(db_session).criar("Fortaleza")
+    resp_hotel = client.post(
+        "/api/v1/hoteis",
+        json={
+            "nome": "Hotel Comodidades Sync",
+            "cidade_id": str(cidade.id),
+            "categoria_estrelas": 5,
+        },
+        headers=admin_headers,
+    )
+    assert resp_hotel.status_code == 201
+    hotel_id = resp_hotel.json()["id"]
+
+    wifi = ComodidadeService(db_session).criar("Wi-Fi")
+    piscina = ComodidadeService(db_session).criar("Piscina")
+
+    resp_wifi = client.post(
+        f"/api/v1/hoteis/{hotel_id}/comodidades",
+        json={"comodidade_id": str(wifi.id)},
+        headers=admin_headers,
+    )
+    resp_piscina = client.post(
+        f"/api/v1/hoteis/{hotel_id}/comodidades",
+        json={"comodidade_id": str(piscina.id)},
+        headers=admin_headers,
+    )
+
+    assert resp_wifi.status_code == 201
+    assert resp_piscina.status_code == 201
+
+    docs = asyncio.run(CatalogoMongoRepository(mongo_db).list_all())
+    assert len(docs) == 1
+    assert docs[0]["_id"] == hotel_id
+    assert docs[0]["comodidades"] == ["Piscina", "Wi-Fi"]
+
+
+def test_desassociacao_de_comodidade_via_api_atualiza_catalogo_hoteis(
+    client, db_session, mongo_db, admin_headers
+):
+    cidade = CidadeService(db_session).criar("Aquiraz")
+    hotel = HotelService(db_session).criar("Resort Sync", cidade.id, 5)
+    wifi = ComodidadeService(db_session).criar("Wi-Fi")
+    piscina = ComodidadeService(db_session).criar("Piscina")
+
+    assert (
+        client.post(
+            f"/api/v1/hoteis/{hotel.id}/comodidades",
+            json={"comodidade_id": str(wifi.id)},
+            headers=admin_headers,
+        ).status_code
+        == 201
+    )
+    assert (
+        client.post(
+            f"/api/v1/hoteis/{hotel.id}/comodidades",
+            json={"comodidade_id": str(piscina.id)},
+            headers=admin_headers,
+        ).status_code
+        == 201
+    )
+
+    resp_delete = client.delete(
+        f"/api/v1/hoteis/{hotel.id}/comodidades/{wifi.id}",
+        headers=admin_headers,
+    )
+    assert resp_delete.status_code == 204
+
+    doc = asyncio.run(
+        CatalogoMongoRepository(mongo_db).get_by_hotel_id(str(hotel.id))
+    )
+    assert doc is not None
+    assert doc["comodidades"] == ["Piscina"]
+
+
+def test_falha_mongo_ao_associar_ou_desvincular_comodidade_preserva_postgres(
+    client, db_session, admin_headers, caplog
+):
+    cidade = CidadeService(db_session).criar("Fortaleza")
+    hotel = HotelService(db_session).criar("Hotel Resiliente Comod", cidade.id)
+    wifi = ComodidadeService(db_session).criar("Wi-Fi")
+
+    app.dependency_overrides[get_mongo_db] = lambda: _MongoIndisponivelDatabase()
+
+    with caplog.at_level(logging.ERROR):
+        resp_post = client.post(
+            f"/api/v1/hoteis/{hotel.id}/comodidades",
+            json={"comodidade_id": str(wifi.id)},
+            headers=admin_headers,
+        )
+        assert resp_post.status_code == 201
+
+        vinculos_pos_post = client.get(
+            f"/api/v1/hoteis/{hotel.id}/comodidades"
+        )
+        assert [c["id"] for c in vinculos_pos_post.json()] == [str(wifi.id)]
+
+        resp_del = client.delete(
+            f"/api/v1/hoteis/{hotel.id}/comodidades/{wifi.id}",
+            headers=admin_headers,
+        )
+        assert resp_del.status_code == 204
+
+        vinculos_pos_del = client.get(f"/api/v1/hoteis/{hotel.id}/comodidades")
+        assert vinculos_pos_del.json() == []
+
+    erros_sync = [
+        rec
+        for rec in caplog.records
+        if "catalogo_hoteis" in rec.message and str(hotel.id) in rec.message
+    ]
+    assert len(erros_sync) >= 2
+
+
+def test_inicializacao_cria_indices_uma_vez_sem_recriar_por_requisicao(
+    client, db_session, mongo_db, admin_headers
+):
+    colecao = mongo_db[CATALOGO_HOTEIS_COLLECTION]
+    assert colecao.create_index_calls == 6
+    assert set(colecao.indexes) == {
+        "cidade.cidade_id",
+        "cidade.nome",
+        "categoria_estrelas",
+        "quartos.max_adultos",
+        "quartos.max_criancas",
+        "quartos.preco_diaria",
+    }
+
+    cidade = CidadeService(db_session).criar("Fortaleza")
+    wifi = ComodidadeService(db_session).criar("Wi-Fi")
+
+    resp_hotel = client.post(
+        "/api/v1/hoteis",
+        json={"nome": "Hotel Indices", "cidade_id": str(cidade.id)},
+        headers=admin_headers,
+    )
+    assert resp_hotel.status_code == 201
+    hotel_id = resp_hotel.json()["id"]
+
+    assert (
+        client.post(
+            "/api/v1/quartos",
+            json={
+                "hotel_id": hotel_id,
+                "numero": "101",
+                "tipo": "Casal",
+                "preco_diaria": "200.00",
+                "max_adultos": 2,
+                "max_criancas": 0,
+            },
+            headers=admin_headers,
+        ).status_code
+        == 201
+    )
+    assert (
+        client.post(
+            f"/api/v1/hoteis/{hotel_id}/comodidades",
+            json={"comodidade_id": str(wifi.id)},
+            headers=admin_headers,
+        ).status_code
+        == 201
+    )
+
+    # Indices nao foram recriados em nenhuma requisicao HTTP de escrita
+    assert colecao.create_index_calls == 6
+
+
+def test_inicializar_indices_catalogo_trata_falha_de_forma_controlada(caplog):
+    with caplog.at_level(logging.ERROR):
+        sucesso = asyncio.run(
+            inicializar_indices_catalogo(_MongoIndisponivelDatabase())
+        )
+
+    assert sucesso is False
+    assert any(
+        "Falha ao inicializar indices da colecao catalogo_hoteis"
+        in rec.message
+        for rec in caplog.records
+    )
