@@ -7,11 +7,17 @@ import Sidebar from './components/Sidebar'
 import VideoComponent from './components/VideoComponent'
 import InteractiveExamples from './components/InteractiveExamples'
 import HoteisRaw from './components/HoteisRaw'
+import Login from './components/Login'
+import AdminPanel from './components/AdminPanel'
+import { getCurrentUser, logout } from './services/auth'
 
 export default function App() {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [currentUser, setCurrentUser] = useState(undefined)
+  const [showLogin, setShowLogin] = useState(false)
+  const [showAdminPanel, setShowAdminPanel] = useState(false)
 
   useEffect(() => {
     fetch('/api/v1/sobre')
@@ -31,6 +37,31 @@ export default function App() {
       })
   }, [])
 
+  useEffect(() => {
+  getCurrentUser()
+    .then((user) => {
+      setCurrentUser(user)
+    })
+    .catch(() => {
+      setCurrentUser(null)
+    })
+  }, [])
+      if (showLogin) {
+    return (
+      <Login
+        onLoginSuccess={() => {
+          setShowLogin(false)
+          window.location.reload()
+        }}
+      />
+    )
+  }
+
+  if (showAdminPanel && currentUser?.is_admin) {
+    return <AdminPanel onVoltar={() => setShowAdminPanel(false)} />
+  }
+
+
   return (
     <div className="bg-light min-vh-100 pb-5">
       {/* Navbar de Exemplo */}
@@ -44,6 +75,46 @@ export default function App() {
             <span className="navbar-toggler-icon"></span>
           </button>
           <div className="collapse navbar-collapse" id="navbarNav">
+
+            <div className="d-flex align-items-center gap-2">
+                {currentUser ? (
+                  <>
+                    {currentUser.is_admin && (
+                      <button
+                        className="btn btn-outline-warning btn-sm px-3"
+                        type="button"
+                        onClick={() => setShowAdminPanel(true)}
+                      >
+                        Painel Administrativo
+                      </button>
+                    )}
+
+                    <span className="text-light small">
+                      Olá, {currentUser.nome}
+                    </span>
+
+                    <button
+                      className="btn btn-outline-light btn-sm px-3"
+                      type="button"
+                      onClick={() => {
+                        logout()
+                        window.location.reload()
+                      }}
+                    >
+                      Sair
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    className="btn btn-outline-primary btn-sm px-3"
+                    type="button"
+                    onClick={() => setShowLogin(true)}
+                  >
+                    Login
+                  </button>
+                )}
+              </div>
+
             <ul className="navbar-nav me-auto">
               <li className="nav-item">
                 <a className="nav-link active" href="#">Home</a>
@@ -52,14 +123,6 @@ export default function App() {
                 <a className="nav-link" href="#tutorial-components">Tutorial</a>
               </li>
             </ul>
-            <div className="d-flex align-items-center gap-2">
-              <button className="btn btn-outline-primary btn-sm px-3" type="button">
-                Login
-              </button>
-              <button className="btn btn-primary btn-sm px-3" type="button">
-                Perfil
-              </button>
-            </div>
           </div>
         </div>
       </nav>
