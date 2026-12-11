@@ -88,6 +88,15 @@ export default function HoteisList() {
                       {hotel.cidade?.nome ?? 'Cidade não informada'}
                     </span>
                   </p>
+                  {hotel.id && (
+                    <a
+                      href={`/?hotel_id=${encodeURIComponent(hotel.id)}`}
+                      className="btn btn-outline-primary mt-3"
+                      aria-label={`Ver detalhes de ${hotel.nome}`}
+                    >
+                      Ver detalhes
+                    </a>
+                  )}
                 </div>
               </article>
             </div>
