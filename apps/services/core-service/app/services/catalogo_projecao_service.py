@@ -99,9 +99,9 @@ class CatalogoProjecaoService:
         self.catalogo = CatalogoMongoRepository(mongo_db)
 
     async def sincronizar_hotel(self, hotel_id) -> dict | None:
-        hotel = self.hoteis.get_by_id_com_detalhes(hotel_id)
-
         try:
+            hotel = self.hoteis.get_by_id_com_detalhes(hotel_id)
+
             if hotel is None:
                 await self.catalogo.delete_hotel(str(hotel_id))
                 return None

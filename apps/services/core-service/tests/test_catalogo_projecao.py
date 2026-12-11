@@ -13,6 +13,7 @@ from app.repositories.catalogo_mongo_repository import (
     CATALOGO_HOTEIS_COLLECTION,
     CatalogoMongoRepository,
 )
+from app.repositories.hotel_repository import HotelRepository
 from app.services.catalogo_projecao_service import (
     CatalogoProjecaoService,
     SincronizacaoCatalogoError,
@@ -666,5 +667,62 @@ def test_inicializar_indices_catalogo_trata_falha_de_forma_controlada(caplog):
     assert any(
         "Falha ao inicializar indices da colecao catalogo_hoteis"
         in rec.message
+        for rec in caplog.records
+    )
+
+
+def test_falha_na_consulta_sql_da_sincronizacao_e_tratada_sem_reverter_api(
+    client, db_session, mongo_db, admin_headers, monkeypatch, caplog
+):
+    cidade = CidadeService(db_session).criar("Fortaleza")
+    hotel_existente = HotelService(db_session).criar(
+        nome="Hotel Consulta Falha",
+        cidade_id=cidade.id,
+        categoria_estrelas=4,
+    )
+
+    def _falhar_consulta_detalhes(self, hotel_id):
+        raise RuntimeError("Falha simulada na consulta SQL da projecao")
+
+    monkeypatch.setattr(
+        HotelRepository,
+        "get_by_id_com_detalhes",
+        _falhar_consulta_detalhes,
+    )
+
+    service = CatalogoProjecaoService(db_session, mongo_db)
+
+    # 1. sincronizar_hotel() converte RuntimeError em SincronizacaoCatalogoError
+    with pytest.raises(SincronizacaoCatalogoError):
+        asyncio.run(service.sincronizar_hotel(hotel_existente.id))
+
+    # 2. sincronizar_hotel_seguro() retorna sucesso=False sem propagar excecao
+    resultado = asyncio.run(service.sincronizar_hotel_seguro(hotel_existente.id))
+    assert resultado.sucesso is False
+    assert resultado.hotel_id == str(hotel_existente.id)
+    assert resultado.erro is not None
+
+    # 3, 4 e 5. POST /api/v1/hoteis retorna 201, persiste no SQL e registra log
+    caplog.clear()
+    with caplog.at_level(logging.ERROR):
+        response = client.post(
+            "/api/v1/hoteis",
+            json={
+                "nome": "Hotel Persistido Apos Falha SQL Sync",
+                "cidade_id": str(cidade.id),
+                "categoria_estrelas": 5,
+            },
+            headers=admin_headers,
+        )
+
+    assert response.status_code == 201
+    hotel_criado_id = response.json()["id"]
+
+    consulta = client.get("/api/v1/hoteis")
+    assert consulta.status_code == 200
+    assert any(h["id"] == hotel_criado_id for h in consulta.json())
+
+    assert any(
+        "catalogo_hoteis" in rec.message and hotel_criado_id in rec.message
         for rec in caplog.records
     )
