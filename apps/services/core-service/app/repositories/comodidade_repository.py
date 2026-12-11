@@ -25,6 +25,13 @@ class ComodidadeRepository:
             .all()
         )
 
+    def get_by_id(self, comodidade_id) -> Comodidade | None:
+        return (
+            self.db.query(Comodidade)
+            .filter(Comodidade.id == comodidade_id)
+            .first()
+        )
+
     def get_by_nome(self, nome: str) -> Comodidade | None:
         return (
             self.db.query(Comodidade)
