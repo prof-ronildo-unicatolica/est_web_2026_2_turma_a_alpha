@@ -1,15 +1,17 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from motor.motor_asyncio import AsyncIOMotorDatabase
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin
-from app.core.database import get_db
+from app.core.database import get_db, get_mongo_db
 from app.schemas.quarto import (
     QuartoCreateSchema,
     QuartoResponseSchema,
     QuartoUpdateSchema,
 )
+from app.services.catalogo_projecao_service import CatalogoProjecaoService
 from app.services.quarto_service import (
     DadosQuartoInvalidosError,
     HotelNaoEncontradoError,
@@ -27,14 +29,15 @@ router = APIRouter(prefix="/quartos", tags=["Quartos"])
     summary="Cria um quarto",
     dependencies=[Depends(get_current_admin)],
 )
-def criar_quarto(
+async def criar_quarto(
     payload: QuartoCreateSchema,
     db: Session = Depends(get_db),
+    mongo_db: AsyncIOMotorDatabase = Depends(get_mongo_db),
 ):
     service = QuartoService(db)
 
     try:
-        return service.criar(
+        quarto = service.criar(
             hotel_id=payload.hotel_id,
             numero=payload.numero,
             tipo=payload.tipo,
@@ -52,6 +55,11 @@ def criar_quarto(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(e),
         ) from e
+
+    await CatalogoProjecaoService(db, mongo_db).sincronizar_hotel_seguro(
+        quarto.hotel_id
+    )
+    return quarto
 
 
 @router.get(
@@ -99,15 +107,16 @@ def obter_quarto(
     summary="Atualiza um quarto",
     dependencies=[Depends(get_current_admin)],
 )
-def atualizar_quarto(
+async def atualizar_quarto(
     quarto_id: uuid.UUID,
     payload: QuartoUpdateSchema,
     db: Session = Depends(get_db),
+    mongo_db: AsyncIOMotorDatabase = Depends(get_mongo_db),
 ):
     dados = payload.model_dump(exclude_unset=True)
 
     try:
-        return QuartoService(db).atualizar(
+        quarto = QuartoService(db).atualizar(
             quarto_id=quarto_id,
             dados=dados,
         )
@@ -122,6 +131,11 @@ def atualizar_quarto(
             detail=str(e),
         ) from e
 
+    await CatalogoProjecaoService(db, mongo_db).sincronizar_hotel_seguro(
+        quarto.hotel_id
+    )
+    return quarto
+
 
 @router.delete(
     "/{quarto_id}",
@@ -129,16 +143,24 @@ def atualizar_quarto(
     summary="Exclui um quarto",
     dependencies=[Depends(get_current_admin)],
 )
-def excluir_quarto(
+async def excluir_quarto(
     quarto_id: uuid.UUID,
     db: Session = Depends(get_db),
+    mongo_db: AsyncIOMotorDatabase = Depends(get_mongo_db),
 ):
+    service = QuartoService(db)
+
     try:
-        QuartoService(db).excluir(quarto_id)
+        quarto = service.obter(quarto_id)
+        hotel_id = quarto.hotel_id
+        service.excluir(quarto_id)
     except QuartoNaoEncontradoError as e:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(e),
         ) from e
 
+    await CatalogoProjecaoService(db, mongo_db).sincronizar_hotel_seguro(
+        hotel_id
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
