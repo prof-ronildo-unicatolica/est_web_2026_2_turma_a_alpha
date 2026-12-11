@@ -7,11 +7,14 @@ import Sidebar from './components/Sidebar'
 import VideoComponent from './components/VideoComponent'
 import InteractiveExamples from './components/InteractiveExamples'
 import HoteisList from './components/HoteisList'
+import HotelDetalhes from './pages/HotelDetalhes'
 
 export default function App() {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
+  const hotelId = new URLSearchParams(window.location.search).get('hotel_id')
+
 
   useEffect(() => {
     fetch('/api/v1/sobre')
@@ -30,6 +33,10 @@ export default function App() {
         setLoading(false)
       })
   }, [])
+
+  if (hotelId) {
+    return <HotelDetalhes hotelId={hotelId} />
+  }
 
   return (
     <div className="bg-light min-vh-100 pb-5">
