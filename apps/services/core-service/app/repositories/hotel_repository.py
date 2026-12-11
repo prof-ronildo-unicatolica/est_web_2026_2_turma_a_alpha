@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.hotel import Cidade, Hotel
 
@@ -79,4 +79,28 @@ class HotelRepository:
             .options(joinedload(Hotel.cidade))
             .filter(Hotel.id == hotel_id)
             .first()
+        )
+
+    def get_by_id_com_detalhes(self, hotel_id) -> Hotel | None:
+        return (
+            self.db.query(Hotel)
+            .options(
+                joinedload(Hotel.cidade),
+                selectinload(Hotel.quartos),
+                selectinload(Hotel.comodidades),
+            )
+            .filter(Hotel.id == hotel_id)
+            .first()
+        )
+
+    def list_com_detalhes(self) -> list[Hotel]:
+        return (
+            self.db.query(Hotel)
+            .options(
+                joinedload(Hotel.cidade),
+                selectinload(Hotel.quartos),
+                selectinload(Hotel.comodidades),
+            )
+            .order_by(Hotel.nome)
+            .all()
         )
