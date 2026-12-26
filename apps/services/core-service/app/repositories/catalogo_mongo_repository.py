@@ -42,3 +42,33 @@ class CatalogoMongoRepository:
     async def list_all(self) -> list[dict]:
         cursor = self.collection.find({}).sort("nome", 1)
         return await cursor.to_list(length=None)
+
+    async def buscar_hoteis(
+        self,
+        cidade_id: str | None = None,
+        estrelas: int | None = None,
+        adultos: int | None = None,
+        criancas: int | None = None,
+    ) -> list[dict]:
+        filtros = {}
+
+        if cidade_id is not None:
+            filtros["cidade.cidade_id"] = cidade_id
+
+        if estrelas is not None:
+            filtros["categoria_estrelas"] = estrelas
+
+        filtros_quarto = {}
+
+        if adultos is not None:
+            filtros_quarto["max_adultos"] = {"$gte": adultos}
+
+        if criancas is not None:
+            filtros_quarto["max_criancas"] = {"$gte": criancas}
+
+        if filtros_quarto:
+            filtros["quartos"] = {"$elemMatch": filtros_quarto}
+
+        cursor = self.collection.find(filtros).sort("nome", 1)
+
+        return await cursor.to_list(length=None)
